@@ -64,7 +64,7 @@
           "user": "编辑连接设置",
           "ac_device": "配置 SPOT 空调遥控器",
           "ac_remove": "移除 SPOT 空调遥控器",
-          "opendev": "OpenDev 电池电量"
+          "opendev": "OpenDev 协议"
         }
       },
       "user": {
@@ -127,10 +127,10 @@
         }
       },
       "opendev": {
-        "title": "OpenDev 电池电量",
-        "description": "需先通过厂商或服务商提供的二维码启用网关 OpenDev。每 5 分钟读取水浸和环境传感器的电量百分比；失败时电池实体不可用，其他 TCP 功能不受影响。型号是 OpenDev 接入标识，不是网关硬件型号。",
+        "title": "OpenDev 协议",
+        "description": "实验功能，默认关闭。请先使用厂商或服务商提供的兼容二维码在网关上开通 OpenDev，再填写同一开通配置中的 OpenDev 接入型号和令牌。Home Assistant 需要能访问网关的 UDP 12348 端口。目前仅用于在本地连接下读取受支持的水浸、环境、门磁、人体移动传感器及 CUBE 随心开关的电量百分比。",
         "data": {
-          "opendev_enabled": "启用 OpenDev 电量读取",
+          "opendev_enabled": "启用 OpenDev 协议",
           "opendev_model": "OpenDev 型号",
           "opendev_token": "OpenDev 令牌"
         }

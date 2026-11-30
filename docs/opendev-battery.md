@@ -1,14 +1,15 @@
-# Optional OpenDev battery readings
+# Experimental OpenDev protocol
 
-This option supplies battery percentages for the documented local battery channels
-listed below when TCP does not include `V.v`.
-It reads the Smart Station's converted percentage over UDP; it does not estimate
-capacity from voltage. The existing battery entities keep their IDs, while other
-channels and controls continue to use the TCP connection.
+**Enable OpenDev protocol** controls Home Assistant's use of OpenDev for a local
+LifeSmart connection. This experimental option is off by default. Activate
+OpenDev on the Smart Station separately with a compatible QR profile before
+enabling it in Home Assistant.
 
-OpenDev is optional and disabled by default. The [missing-value fix](battery-values.md)
-works without OpenDev. Installing or upgrading the integration does not enable
-any service on the Station.
+The current implementation uses OpenDev only to read battery percentages for
+the supported devices below. It reads the Station's converted `V.v` value over
+UDP. Existing battery entities keep their IDs, and other channels and controls
+continue to use TCP. The [missing-value handling](battery-values.md) also applies
+with OpenDev disabled.
 
 | Device family | Supported model IDs | Verification |
 | --- | --- | --- |
@@ -21,11 +22,10 @@ Only a reported `V` channel gets a battery entity. Clickers now receive a batter
 entity even with OpenDev disabled (valid TCP `v`, otherwise unknown); this does
 not add button-event or automation-trigger support. Other battery-powered models
 are not automatically included: their channel semantics must first be checked.
-If battery percentages are not needed, leave the option disabled. To obtain a
-missing percentage on a compatible Station, follow the setup below and restart
-the Station after activation. No extra activation is needed per sensor once
-the Station service is running. After adding devices, reload the LifeSmart entry
-to refresh its device list; OpenDev polling alone does not discover HA entities.
+To obtain a missing percentage on a compatible Station, complete the setup
+below. The activation applies to the Station. After adding another supported
+device to an already configured Station, reload the LifeSmart entry to refresh
+its device list.
 
 ## Configure the Station first
 
@@ -59,17 +59,17 @@ requests use the model and token, with no encrypted-payload mode implemented.
 ## Configure Home Assistant
 
 1. Keep the existing local LifeSmart TCP entry configured and loaded.
-2. Open **Settings → Devices & services → LifeSmart → Configure → OpenDev battery percentages**.
-3. Enable battery queries and enter the matching OpenDev **model** and **token**.
-   The Station address comes from the existing local entry.
+2. Open **Settings → Devices & services → LifeSmart → Configure → OpenDev protocol**.
+3. Turn on **Enable OpenDev protocol** and enter the OpenDev **model** and
+   **token** from the QR profile activated on the Station. Home Assistant uses
+   the Station address from the existing local entry.
 4. Submit. The options flow performs a read-only query before saving and reloads the
    entry. Failed validation leaves the existing options unchanged. Tokens are
    masked in the form and redacted in diagnostics.
 
-The new options are available in local mode only. There is no need to configure a
-cloud account or replace an existing HomeKit pairing. To stop polling, turn off the
-OpenDev option. This does not remove the service previously enabled on the Station;
-manage that separately in the LifeSmart app or with the profile provider.
+The options are available in local mode only. Turn off **Enable OpenDev
+protocol** to stop Home Assistant's OpenDev polling. Manage the Station-side
+service separately in the LifeSmart app or with the profile provider.
 
 ## Reading behavior and troubleshooting
 
@@ -101,10 +101,10 @@ while TCP alone had produced incorrect readings near 15%. Subsequent read-only
 queries found a door contact (`SL_SC_BG`) with TCP `val: 137`, `rv: 2.74`, no `v`,
 and OpenDev `v: 6`; a clicker (`SL_SC_BB`) had TCP `val: 150`, `rv: 3.0`, no `v`,
 and OpenDev `v: 100`. These are Station-reported percentages, not independent
-capacity measurements. The door/clicker extension has not been deployed to HA
-for hardware validation. Motion sensors and other variants have not been queried
-on hardware. This is not a compatibility guarantee for other firmware, template
-mode or encrypted variants.
+capacity measurements. Subsequent Home Assistant testing on the same Station
+confirmed OpenDev percentages for supported door contacts and a CUBE Clicker.
+Motion sensor support is based on the protocol documentation and synthetic tests.
+The hardware results are limited to the tested Station, firmware and QR profile.
 
 For HACS installations, a branch or PR alone does not change the release being
 downloaded. Use a release containing this change when available; updating to a

@@ -64,7 +64,7 @@
           "user": "Edit connection settings",
           "ac_device": "Configure SPOT A/C remote",
           "ac_remove": "Remove SPOT A/C remote",
-          "opendev": "OpenDev battery percentages"
+          "opendev": "OpenDev protocol"
         }
       },
       "user": {
@@ -127,10 +127,10 @@
         }
       },
       "opendev": {
-        "title": "OpenDev battery percentages",
-        "description": "Enable OpenDev on the hub using your provider’s activation QR code first. Reads water-leak and environmental sensor battery percentages every five minutes. Failed queries make only battery entities unavailable. The model is the OpenDev access identifier, not the hub hardware model.",
+        "title": "OpenDev protocol",
+        "description": "Experimental and off by default. Activate OpenDev on the Smart Station with a compatible QR code from your provider first. Enter the OpenDev access model and token from the same profile. Home Assistant needs access to UDP port 12348 on the Station. For local connections, the integration currently uses OpenDev only to read battery percentages from supported water leak sensors, environmental sensors, door contacts, motion sensors and CUBE Clickers.",
         "data": {
-          "opendev_enabled": "Enable OpenDev battery queries",
+          "opendev_enabled": "Enable OpenDev protocol",
           "opendev_model": "OpenDev model",
           "opendev_token": "OpenDev token"
         }
