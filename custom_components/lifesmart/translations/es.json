@@ -63,7 +63,8 @@
         "menu_options": {
           "user": "Editar ajustes de conexión",
           "ac_device": "Configurar mando de A/C SPOT",
-          "ac_remove": "Eliminar mando de A/C SPOT"
+          "ac_remove": "Eliminar mando de A/C SPOT",
+          "opendev": "Protocolo OpenDev"
         }
       },
       "user": {
@@ -124,6 +125,15 @@
           "userid": "Correo electrónico/ID de usuario",
           "region": "País/región de la cuenta LifeSmart"
         }
+      },
+      "opendev": {
+        "title": "Protocolo OpenDev",
+        "description": "Función experimental, desactivada de forma predeterminada. Activa primero OpenDev en la central con un código QR compatible de tu proveedor. Introduce el modelo de acceso y el token OpenDev del mismo perfil. Home Assistant necesita acceso al puerto UDP 12348 de la central. En conexiones locales, la integración solo usa OpenDev para leer el porcentaje de batería de los sensores compatibles de fugas de agua, ambientales, de apertura de puertas y de movimiento, así como de los pulsadores CUBE Clicker compatibles.",
+        "data": {
+          "opendev_enabled": "Activar el protocolo OpenDev",
+          "opendev_model": "Modelo OpenDev",
+          "opendev_token": "Token OpenDev"
+        }
       }
     },
     "abort": {
@@ -133,7 +143,8 @@
     "error": {
       "no_ac_remote_assigned": "El dispositivo SPOT seleccionado no tiene ningún mando de A/C asignado en la app LifeSmart.",
       "no_ac_brands": "La API de LifeSmart no devolvió marcas de A/C.",
-      "no_remote_idxs": "No se encontraron perfiles de mando para la marca de A/C seleccionada."
+      "no_remote_idxs": "No se encontraron perfiles de mando para la marca de A/C seleccionada.",
+      "opendev_credentials_required": "Introduce el modelo y el token OpenDev correspondientes al perfil activado en la central."
     }
   },
   "exceptions": {
