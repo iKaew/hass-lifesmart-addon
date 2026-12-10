@@ -547,6 +547,7 @@ def test_local_switch_on_and_off_send_expected_endpoint_packets(port):
     async def scenario():
         client = LocalLifeSmartClient("192.0.2.10", 8888, "admin")
         client._agent_node = "node/HUB1"
+        client._hub_id = "HUB1"
         packets = []
 
         async def capture(packet):
@@ -722,6 +723,7 @@ def test_local_client_authenticates_discovers_and_normalizes_devices(monkeypatch
 
 def test_local_push_message_is_converted_to_cloud_event_shape():
     client = LocalLifeSmartClient("192.0.2.10", 8888, "admin")
+    client._hub_id = "HUB1"
     client._devices = [
         {
             "me": "DEVICE1",
@@ -764,6 +766,7 @@ def test_local_push_message_is_converted_to_cloud_event_shape():
 
 def test_local_timestamp_only_notification_is_not_a_state_event():
     client = LocalLifeSmartClient("192.168.1.115", 8888, "admin")
+    client._hub_id = "HUB1"
     client._devices = [
         {
             "me": "4076",
@@ -797,6 +800,7 @@ def test_local_timestamp_only_notification_is_not_a_state_event():
 
 def test_logged_multi_channel_heartbeat_produces_no_cloud_entity_updates():
     client = LocalLifeSmartClient("192.168.1.115", 8888, "admin")
+    client._hub_id = "HUB1"
     client._devices = [
         {
             "me": "407a",
@@ -826,6 +830,7 @@ def test_logged_multi_channel_heartbeat_produces_no_cloud_entity_updates():
 
 def test_real_407a_value_change_matches_cloud_websocket_event_structure():
     client = LocalLifeSmartClient("192.168.1.115", 8888, "admin")
+    client._hub_id = "HUB1"
     client._devices = [
         {
             "me": "407a",
@@ -990,3 +995,68 @@ def test_bj84_local_class_and_p8_push_preserve_panel_identity():
         "devtype": "SL_SW_BJ84", "agt": "HUB1", "me": "PANEL1", "idx": "P8", "type": 129, "val": 1,
     }]
     assert client._devices[0]["data"]["P8"] == {"name": "Reading", "type": 129, "val": 1}
+
+
+def test_local_discovery_and_push_isolate_hub_ownership():
+    async def scenario():
+        hubs = ("HUB1", "HUB2")
+        clients = {
+            hub: LocalLifeSmartClient("192.0.2.10", 8888, "admin") for hub in hubs
+        }
+        for hub in hubs:
+            other = hubs[1 - hubs.index(hub)]
+            client = clients[hub]
+            client._hub_id = hub
+            client._base_node = "node/base"
+            client._agent_node = f"node/{hub}/me"
+            client._send = AsyncMock()
+            client._read_until = AsyncMock(
+                return_value=[{
+                    "eps": {
+                        "SHARED_ID": {"cls": "SL_SW_IF1", "agtid": "all"},
+                        "REMOTE_SPOT": {"cls": "SL_SPOT", "agtid": other},
+                        "OWN_DEVICE": {"cls": "SL_SW_IF1", "agtid": hub},
+                    }
+                }]
+            )
+            # The same discovery method feeds setup and reconnect snapshots.
+            for _ in range(2):
+                devices = await client.get_all_device_async()
+                assert {(d["agt"], d["me"]) for d in devices} == {
+                    (hub, "SHARED_ID"),
+                    (hub, "OWN_DEVICE"),
+                }
+
+            for path in (
+                f"node/{other}/ep/SHARED_ID/m/P1",
+                "hub/me/ep/REMOTE_SPOT/m/P1",
+            ):
+                assert client._events_from_message({
+                    "_schg": {path: {"chg": {"type": 129, "val": 1}}}
+                }) == []
+
+            for prefix in (f"node/{hub}", "hub/me"):
+                events = client._events_from_message({
+                    "_schg": {
+                        f"{prefix}/ep/SHARED_ID/m/P1": {
+                            "chg": {"type": 129, "val": 1}
+                        }
+                    }
+                })
+                assert [(event["agt"], event["me"]) for event in events] == [
+                    (hub, "SHARED_ID")
+                ]
+
+            client._send.reset_mock()
+            with pytest.raises(ValueError, match="different local hub"):
+                await client.turn_on_light_swith_async("P1", other, "SHARED_ID")
+            client._send.assert_not_awaited()
+            assert await client.turn_on_light_swith_async("P1", hub, "SHARED_ID") == 0
+            client._send.assert_awaited_once()
+
+            # The narrower HA inventory must not remove explicit IR lookup.
+            client._send.reset_mock()
+            assert await client.send_ir_code_async(other, "REMOTE_SPOT", "CODE") == 0
+            client._send.assert_awaited_once()
+
+    asyncio.run(scenario())
