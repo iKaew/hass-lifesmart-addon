@@ -10,7 +10,6 @@ from . import LifeSmartDevice, configure_entity_identity, device_identifier, dev
 from .const import (
     DOMAIN as DOMAIN,
     AIR_PURIFIER_TYPES,
-    BJ84_SWITCH_PORTS,
     DEVICE_DATA_KEY,
     DEVICE_ID_KEY,
     DEVICE_NAME_KEY,
@@ -27,6 +26,7 @@ from .const import (
     NATURE_TYPES,
     SMART_PLUG_TYPES,
     SUPPORTED_SUB_SWITCH_TYPES,
+    SWITCH_PORTS_BY_TYPE,
     SUPPORTED_SWTICH_TYPES,
     is_nature_switch,
 )
@@ -168,10 +168,8 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                             )
                         )
             else:
-                supported_ports = (
-                    BJ84_SWITCH_PORTS
-                    if device_type == "SL_SW_BJ84"
-                    else SUPPORTED_SUB_SWITCH_TYPES
+                supported_ports = SWITCH_PORTS_BY_TYPE.get(
+                    device_type, SUPPORTED_SUB_SWITCH_TYPES
                 )
                 for sub_device_key in device[DEVICE_DATA_KEY]:
                     if sub_device_key in supported_ports:
