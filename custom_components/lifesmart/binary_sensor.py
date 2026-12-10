@@ -39,6 +39,7 @@ from .const import (
     LIFESMART_SIGNAL_UPDATE_ENTITY,
     LOCK_TYPES,
     MANUFACTURER,
+    MOTION_SENSOR_PRO,
     MOTION_SENSOR_TYPES,
     NOISE_SENSOR_TYPES,
     RADAR_MOTION_SENSOR_TYPES,
@@ -114,6 +115,8 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
             client,
         )
         for sub_device_key in device[DEVICE_DATA_KEY]:
+            if device_type == MOTION_SENSOR_PRO and sub_device_key != "P1":
+                continue
             sub_device_data = device[DEVICE_DATA_KEY][sub_device_key]
             if device_type in GENERIC_CONTROLLER_TYPES:
                 if sub_device_key in GENERIC_CONTROLLER_BINARY_PORTS:

@@ -2335,3 +2335,28 @@ def test_on_message_ignores_bj84_non_switch_ports(monkeypatch, port):
         SUBDEVICE_INDEX_KEY: port, "type": 255, "val": 14984,
     }}))
     assert dispatch_calls == []
+
+
+@pytest.mark.parametrize(
+    ("device_type", "port", "platform"),
+    [
+        *(("SL_SW_NS6", f"P{i}", "switch") for i in range(1, 7)),
+        ("SL_SW_NS6", "P7", None),
+        ("SL_BP_MZ", "P1", "binary_sensor"),
+        ("SL_BP_MZ", "P2", "sensor"),
+        ("SL_BP_MZ", "P3", "sensor"),
+        ("SL_BP_MZ", "M", None),
+    ],
+)
+def test_on_message_dispatches_ns6_and_motion_pro(monkeypatch, device_type, port, platform):
+    device = {HUB_ID_KEY: "HUB1", DEVICE_ID_KEY: "DEV1", "devtype": device_type}
+    _hass, _entry, ws, dispatch_calls = setup_entry_for_ws_tests(
+        monkeypatch, devices=[device]
+    )
+    payload = {**device, SUBDEVICE_INDEX_KEY: port, "type": 129, "val": 1}
+    ws.on_message(ws, json.dumps({"type": "io", "msg": payload}))
+    if platform is None:
+        assert dispatch_calls == []
+    else:
+        entity_id = f"{platform}.{device_type.lower()}_hub1_dev1_{port.lower()}"
+        assert dispatch_calls == [(f"{LIFESMART_SIGNAL_UPDATE_ENTITY}_{entity_id}", payload)]
