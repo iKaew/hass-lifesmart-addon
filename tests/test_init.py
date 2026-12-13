@@ -753,6 +753,9 @@ def test_async_setup_entry_uses_local_client_without_cloud_websocket(
         hass.config_entries.entries.append(other_entry)
     device_reg = FakeDeviceRegistry()
     patch_setup_dependencies(monkeypatch, device_reg)
+    monkeypatch.setattr(
+        lifesmart_init.LocalRegistryMigration, "report_conflicts", lambda self: None
+    )
     monkeypatch.setattr(lifesmart_init, "LocalLifeSmartClient", FakeLocalClient)
 
     if duplicate and old_unique_id != "local-HUB1":

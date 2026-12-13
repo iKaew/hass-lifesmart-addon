@@ -317,5 +317,11 @@
         }
       }
     }
+  },
+  "issues": {
+    "local_registry_migration": {
+      "title": "Revisa los dispositivos LifeSmart tras actualizar el hub local",
+      "description": "LifeSmart encontró {count} coincidencias del registro que no pudo migrar de forma segura y no eliminó ningún registro. Compara los dispositivos y actualiza las automatizaciones, los scripts y las áreas que aún apuntan al dispositivo anterior. Haz una copia de seguridad de Home Assistant antes de eliminar cualquier entrada sin uso."
+    }
   }
 }

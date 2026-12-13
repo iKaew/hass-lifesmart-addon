@@ -22,6 +22,7 @@ from homeassistant.helpers.entity import DeviceInfo, Entity
 from homeassistant.exceptions import ConfigEntryAuthFailed
 
 from .recovery import CloudStateRecovery, async_apply_device_snapshot
+from .registry_migration import LocalRegistryMigration
 
 from .const import (
     AIR_PURIFIER_TYPES,
@@ -529,6 +530,11 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry):  # 
 
     scenes = await _async_discover_scenes(lifesmart_client, hub_ids, exclude_hubs)
 
+    if is_local:
+        owner_hub_id = lifesmart_client.hub_id
+        migration = LocalRegistryMigration(hass, dev_reg, config_entry)
+        migration.move([((DOMAIN, owner_hub_id), None)])
+
     hub_device_registry_ids = {}
     for hub_id in hub_ids:
         hub = hubs_by_id[hub_id]
@@ -553,6 +559,20 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry):  # 
         device[HUB_DEVICE_REGISTRY_ID_KEY] = hub_device_registry_ids[
             device[HUB_ID_KEY]
         ]
+
+    if is_local:
+        migration.move(
+            (
+                (
+                    device_identifier(owner_hub_id, device[DEVICE_ID_KEY]),
+                    (DOMAIN, owner_hub_id, device[DEVICE_ID_KEY]),
+                )
+                for device in devices
+                if device.get(HUB_ID_KEY) == owner_hub_id and DEVICE_ID_KEY in device
+            ),
+            via_device_id=hub_device_registry_ids[owner_hub_id],
+        )
+        migration.report_conflicts()
 
     _migrate_legacy_device_identifiers(dev_reg, config_entry.entry_id, devices)
 

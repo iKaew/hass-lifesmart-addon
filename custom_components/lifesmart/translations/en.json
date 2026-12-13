@@ -317,5 +317,11 @@
         }
       }
     }
+  },
+  "issues": {
+    "local_registry_migration": {
+      "title": "Review LifeSmart devices after the Local Hub upgrade",
+      "description": "LifeSmart found {count} registry match(es) it could not migrate safely and did not delete either record. Compare the devices and update any automations, scripts, and areas that still point to the previous device. Back up Home Assistant before removing any unused registry entry."
+    }
   }
 }
