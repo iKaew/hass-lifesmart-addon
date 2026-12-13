@@ -216,3 +216,129 @@ def test_local_migration_leaves_cloud_registry_alone(tmp_path):
             await hass.async_stop(force=True)
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("conflict", ["mixed_identifiers", "foreign_platform"])
+def test_migration_does_not_move_a_record_with_mixed_identity(tmp_path, conflict):
+    async def run():
+        hass = await setup_registries(tmp_path)
+        try:
+            source = await add_config(hass, "HUB1")
+            owner = await add_config(hass, "HUB2")
+            registry, entities = dr.async_get(hass), er.async_get(hass)
+            endpoint = make_device(registry, source, ENDPOINT)
+            if conflict == "mixed_identifiers":
+                registry.async_update_device(
+                    endpoint.id, new_identifiers={ENDPOINT, (DOMAIN, "HUB1:OTHER")}
+                )
+            entity = entities.async_get_or_create(
+                "switch",
+                "other" if conflict == "foreign_platform" else DOMAIN,
+                "existing",
+                config_entry=source,
+                device_id=endpoint.id,
+            )
+            migration = LocalRegistryMigration(hass, registry, owner)
+            migration.move([(ENDPOINT, None)])
+
+            assert migration.conflicts == {ENDPOINT}
+            assert registry.async_get(endpoint.id) in dr.async_entries_for_config_entry(
+                registry, source.entry_id
+            )
+            assert not dr.async_entries_for_config_entry(registry, owner.entry_id)
+            assert entities.async_get(entity.entity_id) is entity
+        finally:
+            await hass.async_stop(force=True)
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("already_shared", [False, True])
+def test_legacy_rollback_restores_original_device_and_entity_owners(
+    tmp_path, already_shared
+):
+    if hasattr(dr.DeviceEntry, "config_entry_id"):
+        pytest.skip("Only Core before 2026.8 uses staged shared ownership")
+
+    async def run():
+        hass = await setup_registries(tmp_path)
+        try:
+            source = await add_config(hass, "HUB1")
+            owner = await add_config(hass, "HUB2")
+            registry, entities = dr.async_get(hass), er.async_get(hass)
+            endpoint = make_device(registry, source, ENDPOINT)
+            hub = make_device(registry, owner, HUB)
+            if already_shared:
+                registry.async_update_device(
+                    endpoint.id, add_config_entry_id=owner.entry_id
+                )
+            old_owners = set(registry.async_get(endpoint.id).config_entries)
+            entity = entities.async_get_or_create(
+                "switch",
+                DOMAIN,
+                "test",
+                config_entry=source,
+                device_id=endpoint.id,
+                disabled_by=er.RegistryEntryDisabler.USER,
+            )
+            original_update = dr.DeviceRegistry.async_update_device
+
+            def fail_topology_update(reg, device_id, **kwargs):
+                if device_id == endpoint.id and kwargs.get("via_device_id") == hub.id:
+                    # Fail after the former owner was removed, not before any work.
+                    assert registry.async_get(device_id).config_entries == {
+                        owner.entry_id
+                    }
+                    raise ValueError("Could not link endpoint to hub")
+                return original_update(reg, device_id, **kwargs)
+
+            migration = LocalRegistryMigration(hass, registry, owner)
+            with patch.object(
+                dr.DeviceRegistry, "async_update_device", fail_topology_update
+            ):
+                migration.move([(ENDPOINT, None)], via_device_id=hub.id)
+
+            assert migration.conflicts == {ENDPOINT}
+            assert registry.async_get(endpoint.id).config_entries == old_owners
+            assert registry.async_get(endpoint.id).via_device_id is None
+            after = entities.async_get(entity.entity_id)
+            assert after.id == entity.id
+            assert after.config_entry_id == source.entry_id
+            assert after.device_id == endpoint.id
+            assert after.disabled_by == entity.disabled_by
+            # A later retry can migrate the same records cleanly.
+            migration = LocalRegistryMigration(hass, registry, owner)
+            migration.move([(ENDPOINT, None)], via_device_id=hub.id)
+            assert not migration.conflicts
+            assert registry.async_get(endpoint.id).config_entries == {owner.entry_id}
+            assert (
+                entities.async_get(entity.entity_id).config_entry_id == owner.entry_id
+            )
+        finally:
+            await hass.async_stop(force=True)
+
+    asyncio.run(run())
+
+
+def test_single_local_hub_does_not_run_migration_or_create_a_repair(tmp_path):
+    async def run():
+        hass = await setup_registries(tmp_path)
+        try:
+            owner = await add_config(hass, "HUB2")
+            registry = dr.async_get(hass)
+            make_device(registry, owner, ENDPOINT)
+            migration = LocalRegistryMigration(hass, registry, owner)
+            with (
+                patch.object(dr, "async_entries_for_config_entry") as list_devices,
+                patch.object(ir, "async_create_issue") as create_issue,
+                patch.object(ir, "async_delete_issue") as delete_issue,
+            ):
+                migration.move([(ENDPOINT, None)])
+                migration.report_conflicts()
+            list_devices.assert_not_called()
+            create_issue.assert_not_called()
+            delete_issue.assert_not_called()
+        finally:
+            await hass.async_stop(force=True)
+
+    asyncio.run(run())
