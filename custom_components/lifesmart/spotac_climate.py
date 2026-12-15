@@ -232,7 +232,7 @@ class LifeSmartSPOTACClimate(
         self._attr_hvac_mode = HVACMode.COOL
         await self._send_ac_command(
             key="power",
-            power=0,
+            power=1,
             mode=1,  # Cool
             temp=int(self._attr_native_target_temperature),
             wind=0,
@@ -261,7 +261,7 @@ class LifeSmartSPOTACClimate(
             ac_mode = HVAC_MODE_TO_AC_MODE.get(hvac_mode, "1")
             await self._send_ac_command(
                 key="mode",
-                power=0,
+                power=1,
                 mode=int(ac_mode),
                 temp=int(self._attr_native_target_temperature),
                 wind=int(FAN_MODE_TO_AC_SPEED.get(self._attr_fan_mode, "0")),
@@ -277,7 +277,7 @@ class LifeSmartSPOTACClimate(
             self._attr_native_target_temperature = int(temperature)
             await self._send_ac_command(
                 key="temp",
-                power=1 if self._attr_hvac_mode == HVACMode.OFF else 0,
+                power=0 if self._attr_hvac_mode == HVACMode.OFF else 1,
                 mode=int(HVAC_MODE_TO_AC_MODE.get(self._attr_hvac_mode, "1")),
                 temp=int(temperature),
                 wind=int(FAN_MODE_TO_AC_SPEED.get(self._attr_fan_mode, "0")),
@@ -294,7 +294,7 @@ class LifeSmartSPOTACClimate(
         self._attr_fan_mode = fan_mode
         await self._send_ac_command(
             key="wind",
-            power=1 if self._attr_hvac_mode == HVACMode.OFF else 0,
+            power=0 if self._attr_hvac_mode == HVACMode.OFF else 1,
             mode=int(HVAC_MODE_TO_AC_MODE.get(self._attr_hvac_mode, "1")),
             temp=int(self._attr_native_target_temperature),
             wind=int(FAN_MODE_TO_AC_SPEED.get(fan_mode, "0")),
@@ -307,7 +307,7 @@ class LifeSmartSPOTACClimate(
         self._attr_swing_mode = swing_mode
         await self._send_ac_command(
             key="swing",
-            power=1 if self._attr_hvac_mode == HVACMode.OFF else 0,
+            power=0 if self._attr_hvac_mode == HVACMode.OFF else 1,
             mode=int(HVAC_MODE_TO_AC_MODE.get(self._attr_hvac_mode, "1")),
             temp=int(self._attr_native_target_temperature),
             wind=int(FAN_MODE_TO_AC_SPEED.get(self._attr_fan_mode, "0")),
@@ -316,7 +316,7 @@ class LifeSmartSPOTACClimate(
         self.async_write_ha_state()
 
     async def _send_ac_command(self, key, power, mode, temp, wind, swing):
-        """Send AC command via GetACCodes + SendCodes."""
+        """Send AC command via SendACKeys (preferred) or GetACCodes + SendCodes."""
         try:
             category = self._ac_info.get("category", IR_CATEGORY_AC)
             brand = self._ac_info.get("brand")
@@ -327,6 +327,36 @@ class LifeSmartSPOTACClimate(
                 return
             if category != IR_CATEGORY_AC:
                 _LOGGER.error("Invalid remote category for SPOT climate: %s", category)
+                return
+
+            # Prefer SendACKeys with the App-assigned remote (ai) when
+            # available; it matches how the LifeSmart App drives the
+            # assigned remote and carries power/mode/temp in one request.
+            # Fall back to GetACCodes for configs that only store brand/idx.
+            ai = self._ac_info.get("ai", "")
+            if ai:
+                response = await self._client.send_ir_ackey_async(
+                    self._hub_id,
+                    ai,
+                    self._device_id,
+                    category,
+                    brand,
+                    key,
+                    idx,
+                    power,
+                    mode,
+                    temp,
+                    wind,
+                    swing,
+                )
+                _LOGGER.debug("AC SendACKeys response: %s", response)
+                if isinstance(response, dict) and response.get("code") not in (
+                    None,
+                    0,
+                    "0",
+                    "success",
+                ):
+                    _LOGGER.error("SendACKeys rejected AC command: %s", response)
                 return
 
             ac_codes = await self._client.get_ac_codes_async(
