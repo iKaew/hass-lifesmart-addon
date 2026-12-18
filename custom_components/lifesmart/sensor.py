@@ -47,6 +47,7 @@ from .const import (
     LOCK_TYPES,
     MANUFACTURER,
     MODBUS_CONTROLLER_TYPES,
+    MOTION_SENSOR_PRO,
     MOTION_SENSOR_TYPES,
     NATURE_TYPES,
     NOISE_SENSOR_TYPES,
@@ -432,7 +433,10 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                         client,
                     )
                 )
-            elif device_type == "SL_SC_CM" and sub_device_key == "P3":
+            elif (
+                device_type == "SL_SC_CM" and sub_device_key == "P3"
+                or device_type == MOTION_SENSOR_PRO and sub_device_key in ("P2", "P3")
+            ):
                 sensor_devices.append(
                     LifeSmartSensor(
                         ha_device,
@@ -641,7 +645,13 @@ class LifeSmartSensor(LifeSmartAvailabilityMixin, SensorEntity):
             self._device_class = SensorDeviceClass.BATTERY
             self._unit = PERCENTAGE
             self._state = _display_value(sub_device_data, device_type, sub_device_key)
-        elif device_type == "SL_SC_CM" and sub_device_key == "P3":
+        elif device_type == MOTION_SENSOR_PRO and sub_device_key == "P2":
+            self._device_class = SensorDeviceClass.ILLUMINANCE
+            self._unit = LIGHT_LUX
+            self._state = _display_value(sub_device_data, device_type, sub_device_key)
+        elif (
+            device_type in ("SL_SC_CM", MOTION_SENSOR_PRO) and sub_device_key == "P3"
+        ):
             self._device_class = SensorDeviceClass.BATTERY
             self._unit = PERCENTAGE
             self._state = _display_value(sub_device_data, device_type, sub_device_key)
@@ -839,6 +849,12 @@ def _display_value(data, device_type=None, sub_device_key=None):
         and sub_device_key == DIGITAL_DOORLOCK_HISTORY_LOCK_EVENT_KEY
     ):
         return _doorlock_history_unlock_summary(data)
+    if device_type == MOTION_SENSOR_PRO:
+        if sub_device_key == "P2":
+            return data.get("val")
+        if sub_device_key == "P3":
+            # Local Hubs report centivolts in val, not battery percentage.
+            return battery_percentage(data.get("v"))
     if device_type in VOLTAGE_BATTERY_TYPES and sub_device_key == "V":
         return battery_percentage(data.get("v"))
     if "v" in data:
@@ -984,6 +1000,10 @@ def _state_attributes(data, device_type=None, sub_device_key=None):
         attrs.update(_generic_controller_config_attributes(data))
     elif device_type in SMART_CAMERA_TYPES and sub_device_key == "V":
         attrs["voltage"] = data.get("val")
+    elif device_type == MOTION_SENSOR_PRO and sub_device_key == "P3":
+        raw = data.get("val")
+        if type(raw) is int and raw >= 0:
+            attrs["battery_voltage"] = raw / 100
 
     if "val" in data:
         attrs["raw"] = data["val"]

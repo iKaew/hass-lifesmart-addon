@@ -27,7 +27,6 @@ from .registry_migration import LocalRegistryMigration
 from .const import (
     AIR_PURIFIER_TYPES,
     BINARY_SENSOR_TYPES,
-    BJ84_SWITCH_PORTS,
     CLIMATE_TYPES,
     CO2_SENSOR_TYPES,
     CONF_AI_INCLUDE_AGTS,
@@ -80,6 +79,7 @@ from .const import (
     NOISE_SENSOR_TYPES,
     MODBUS_CONTROLLER_TYPES,
     OT_SENSOR_TYPES,
+    MOTION_SENSOR_PRO,
     RADAR_MOTION_SENSOR_TYPES,
     SMART_PLUG_TYPES,
     SMART_PLUG_ENERGY_TYPES,
@@ -94,6 +94,7 @@ from .const import (
     SUPPORTED_PLATFORMS,
     SUPPORTED_SUB_BINARY_SENSORS,
     SUPPORTED_SUB_SWITCH_TYPES,
+    SWITCH_PORTS_BY_TYPE,
     SUPPORTED_SWTICH_TYPES,
     TVOC_CO2_SENSOR_TYPES,
     WATER_LEAK_SENSOR_TYPES,
@@ -670,11 +671,8 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry):  # 
 
             if (  # noqa: SIM114
                 device_type in SUPPORTED_SWTICH_TYPES
-                and sub_device_key in (
-                    BJ84_SWITCH_PORTS
-                    if device_type == "SL_SW_BJ84"
-                    else SUPPORTED_SUB_SWITCH_TYPES
-                )
+                and sub_device_key
+                in SWITCH_PORTS_BY_TYPE.get(device_type, SUPPORTED_SUB_SWITCH_TYPES)
                 or device_type in AIR_PURIFIER_TYPES
                 and sub_device_key == "O"
                 or device_type in GENERIC_CONTROLLER_TYPES
@@ -724,6 +722,11 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry):  # 
                             f"{LIFESMART_SIGNAL_UPDATE_ENTITY}_{status_entity_id}",
                             data,
                         )
+            elif device_type == MOTION_SENSOR_PRO:
+                if sub_device_key in ("P1", "P2", "P3"):
+                    dispatcher_send(
+                        hass, f"{LIFESMART_SIGNAL_UPDATE_ENTITY}_{entity_id}", data
+                    )
             elif (
                 device_type in BINARY_SENSOR_TYPES
                 and sub_device_key in SUPPORTED_SUB_BINARY_SENSORS
@@ -1328,6 +1331,8 @@ def get_platform_by_device(device_type, sub_device=None):
         return Platform.SENSOR
     elif device_type in RADAR_MOTION_SENSOR_TYPES and sub_device == "P1":
         return Platform.BINARY_SENSOR
+    elif device_type == MOTION_SENSOR_PRO and sub_device in ("P2", "P3"):
+        return Platform.SENSOR
     elif (
         device_type in DEFED_DOOR_SENSOR_TYPES
         and sub_device in ["GA", "A2", "TR"]
