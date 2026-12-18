@@ -907,7 +907,13 @@ class LocalLifeSmartClient:
         )
         eps = find_first(message, "eps")
         self._devices = self._normalize_devices(eps)
-        return [dict(device) for device in self._devices]
+        # Keep the full discovery cache for direct IR lookup, but do not
+        # register synced endpoints as devices of this config entry.
+        return [
+            dict(device)
+            for device in self._devices
+            if device[HUB_ID_KEY] == self._hub_id
+        ]
 
     def _normalize_devices(self, eps: Any) -> list[dict[str, Any]]:
         devices = []
@@ -1067,11 +1073,13 @@ class LocalLifeSmartClient:
         return await self.send_epset_async("0x80", 0, idx, agt, me)
 
     async def send_epset_async(
-        self, type: str, val: Any, idx: str, _agt: str, me: str
+        self, type: str, val: Any, idx: str, agt: str, me: str
     ) -> int:
-        """Send a local endpoint command."""
+        """Send a command only through the endpoint's owning hub."""
         if self._agent_node is None:
             raise ConnectionError("local hub is not authenticated")
+        if agt != self._hub_id:
+            raise ValueError("endpoint belongs to a different local hub")
         value_type = int(str(type), 0)
         await self._send(
             build_control_packet(self._agent_node, me, idx, val, value_type)
@@ -1185,8 +1193,22 @@ class LocalLifeSmartClient:
             if marker < 1 or marker + 1 >= len(parts):
                 continue
             device_id, channel = parts[marker - 1], parts[marker + 1]
+            # Explicit node paths carry an agent ID. Relative hub/me paths
+            # refer to the authenticated hub and have no explicit agent ID.
+            if (
+                marker == 4
+                and parts[0] == "node"
+                and parts[2] == "ep"
+                and parts[1] != self._hub_id
+            ):
+                continue
             device = next(
-                (item for item in self._devices if item[DEVICE_ID_KEY] == device_id),
+                (
+                    item
+                    for item in self._devices
+                    if item[HUB_ID_KEY] == self._hub_id
+                    and item[DEVICE_ID_KEY] == device_id
+                ),
                 None,
             )
             if device is None:

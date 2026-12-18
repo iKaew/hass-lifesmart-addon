@@ -84,6 +84,12 @@ Use manual installation only if you cannot use HACS.
 
 The integration automatically discovers and creates entities for the devices returned by the selected connection. Scenes stored on the connected hub are available in local mode. LifeSmart's online IR profile catalog requires cloud mode.
 
+### Upgrading installations with multiple Local Hubs
+
+On upgrade, a device previously registered under the wrong Local Hub moves to its owning hub when Home Assistant can identify a single registry record. Its device ID, entity IDs, and user metadata stay in place. Back up Home Assistant before upgrading if your installation was affected.
+
+If Home Assistant shows a LifeSmart warning in **Settings → System → Repairs**, the integration could not safely migrate one or more records. This can happen if an earlier build already created a second device record. Both records are kept because existing automations may point to either ID. Verify device-targeted automations and check device names, labels, and areas before removing any unused record. Do not remove and re-add a hub to clear the warning.
+
 ### Finding Your LifeSmart Email/User ID And Country/Region
 
 Your email/user ID and account country/region are available in the LifeSmart mobile app account/profile area.

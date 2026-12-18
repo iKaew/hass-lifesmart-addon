@@ -317,5 +317,11 @@
         }
       }
     }
+  },
+  "issues": {
+    "local_registry_migration": {
+      "title": "在升级本地网关后检查 LifeSmart 设备",
+      "description": "LifeSmart 发现 {count} 个无法安全迁移的注册匹配项，没有删除任何记录。请比较相关设备，并检查仍指向旧设备的自动化、脚本和区域。在删除未使用的注册项之前，请先备份 Home Assistant。"
+    }
   }
 }
