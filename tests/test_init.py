@@ -1,9 +1,11 @@
 import asyncio
 import importlib
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from packaging.specifiers import SpecifierSet
 from homeassistant.components.light import (
     ATTR_BRIGHTNESS,
     ATTR_COLOR_TEMP_KELVIN,
@@ -24,6 +26,7 @@ from custom_components.lifesmart.const import (
     CONF_LIFESMART_USERPASSWORD,
     CONF_LOCAL_PASSWORD,
     DEVICE_ID_KEY,
+    DEVICE_NAME_KEY,
     DOMAIN,
     HUB_ID_KEY,
     HUB_DEVICE_REGISTRY_ID_KEY,
@@ -52,6 +55,53 @@ class FakeConfigEntry:
 def test_lifesmart_type_helper_handles_invalid_values():
     assert lifesmart_init._is_on_type(None) is False
     assert lifesmart_init._is_on_type("not-a-number") is False
+
+
+def test_lifesmart_device_tolerates_missing_name():
+    # The cloud device list can contain records without a name; creating
+    # the device must not crash with KeyError.
+    device = lifesmart_init.LifeSmartDevice(
+        {HUB_ID_KEY: "HUB1", DEVICE_ID_KEY: "0011", "devtype": "OD_WE_IRCTL"},
+        lifesmart_client=None,
+    )
+
+    assert device._name == "0011"
+    assert device._device_name == "0011"
+
+
+def test_lifesmart_device_uses_name_when_present():
+    device = lifesmart_init.LifeSmartDevice(
+        {
+            HUB_ID_KEY: "HUB1",
+            DEVICE_ID_KEY: "0011",
+            DEVICE_NAME_KEY: "Bowl",
+            "devtype": "OD_WE_IRCTL",
+        },
+        lifesmart_client=None,
+    )
+
+    assert device._name == "Bowl"
+    assert device._device_name == "Bowl"
+
+
+def test_manifest_websocket_client_allows_newer_versions():
+    manifest_path = (
+        Path(__file__).parent.parent
+        / "custom_components/lifesmart/manifest.json"
+    )
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    requirements = [
+        req for req in manifest["requirements"] if req.startswith("websocket-client")
+    ]
+
+    assert requirements
+    # Home Assistant may ship a newer websocket-client than the floor
+    # version (e.g. 1.9.2). An exact pin forces a downgrade on startup,
+    # so the requirement must accept both the floor and newer releases.
+    for requirement in requirements:
+        specifier = SpecifierSet(requirement.removeprefix("websocket-client"))
+        assert specifier.contains("1.9.0")
+        assert specifier.contains("1.9.2")
 
 
 def test_snapshot_refresh_uses_cloud_status():

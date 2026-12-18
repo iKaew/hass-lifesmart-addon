@@ -474,6 +474,17 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry):  # 
     # the LifeSmart API response.
     devices = [dict(device) for device in devices]
 
+    # The cloud API can return records without a name (e.g. hub
+    # pseudo-records). Fall back to the device id/type so platforms that
+    # read DEVICE_NAME_KEY directly do not crash with KeyError.
+    for device in devices:
+        if not device.get(DEVICE_NAME_KEY):
+            device[DEVICE_NAME_KEY] = (
+                device.get(DEVICE_ID_KEY)
+                or device.get(DEVICE_TYPE_KEY)
+                or "LifeSmart Device"
+            )
+
     try:
         hubs = await lifesmart_client.get_all_hubs_async()
     except Exception as err:  # Hub metadata must not block existing device setup.
@@ -1142,8 +1153,10 @@ class LifeSmartDevice(LifeSmartAvailabilityMixin, Entity):
     def __init__(self, dev, lifesmart_client) -> None:
         """Initialize the switch."""
 
-        self._name = dev[DEVICE_NAME_KEY]
-        self._device_name = dev[DEVICE_NAME_KEY]
+        self._name = (
+            dev.get(DEVICE_NAME_KEY) or dev.get(DEVICE_ID_KEY) or "LifeSmart Device"
+        )
+        self._device_name = self._name
         self._agt = dev[HUB_ID_KEY]
         self._me = dev[DEVICE_ID_KEY]
         self._devtype = dev["devtype"]
