@@ -12,6 +12,7 @@ from homeassistant.helpers import (
     area_registry as ar,
     device_registry as dr,
     entity_registry as er,
+    frame,
     issue_registry as ir,
     label_registry as lr,
 )
@@ -29,6 +30,12 @@ from custom_components.lifesmart.registry_migration import LocalRegistryMigratio
 
 ENDPOINT = (DOMAIN, "HUB2:PLUG")
 HUB = (DOMAIN, "HUB2")
+
+
+@pytest.fixture(autouse=True)
+def isolate_frame_helper(monkeypatch):
+    """Restore HA's process-wide frame context after each registry test."""
+    monkeypatch.setattr(frame, "_hass", type(frame._hass)())
 
 
 async def setup_registries(path):
