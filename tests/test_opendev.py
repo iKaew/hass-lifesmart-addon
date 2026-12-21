@@ -87,6 +87,21 @@ def test_duplicate_device_is_rejected_and_partial_failure_is_isolated():
     assert result["DEVICE2"]["percentage"] == 80
 
 
+@pytest.mark.parametrize("reverse_order", [False, True])
+def test_same_short_id_on_different_hubs_keeps_each_battery(reverse_order):
+    devices = [device(84), device(15, agt="HUB2")]
+    if reverse_order:
+        devices.reverse()
+
+    targets = {"DEVICE1": "SL_SC_BE"}
+    assert opendev.parse_batteries(devices, targets, "HUB1") == {
+        "DEVICE1": {"percentage": 84, "reported_at": "2023-11-14T22:13:20+00:00"}
+    }
+    assert opendev.parse_batteries(devices, targets, "HUB2") == {
+        "DEVICE1": {"percentage": 15, "reported_at": "2023-11-14T22:13:20+00:00"}
+    }
+
+
 def test_response_must_match_request_hub_framing_and_message_type():
     body = {"id": 7, "agtid": "HUB1", "code": 0, "msg": [device()]}
     assert opendev.decode_response(packet(body), 7, "HUB1") == [device()]

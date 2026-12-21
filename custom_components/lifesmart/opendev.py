@@ -101,11 +101,13 @@ def parse_batteries(devices, targets, hub_id):
         device_id = device.get("me")
         if not isinstance(device_id, str) or device_id not in targets:
             continue
+        if device.get("agt") != hub_id:
+            continue
         if device_id in seen:
             result.pop(device_id, None)
             continue
         seen.add(device_id)
-        if device.get("agt") != hub_id or device.get("devtype") != targets[device_id]:
+        if device.get("devtype") != targets[device_id]:
             continue
         if device.get("stat") != 1:
             continue
