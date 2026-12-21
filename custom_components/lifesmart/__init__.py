@@ -22,7 +22,9 @@ from homeassistant.helpers.entity import DeviceInfo, Entity
 from homeassistant.exceptions import ConfigEntryAuthFailed
 
 from .recovery import CloudStateRecovery, async_apply_device_snapshot
+from .registry_migration import LocalRegistryMigration
 
+from .battery import VOLTAGE_BATTERY_TYPES
 from .const import (
     AIR_PURIFIER_TYPES,
     BINARY_SENSOR_TYPES,
@@ -475,6 +477,17 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry):  # 
     # the LifeSmart API response.
     devices = [dict(device) for device in devices]
 
+    # The cloud API can return records without a name (e.g. hub
+    # pseudo-records). Fall back to the device id/type so platforms that
+    # read DEVICE_NAME_KEY directly do not crash with KeyError.
+    for device in devices:
+        if not device.get(DEVICE_NAME_KEY):
+            device[DEVICE_NAME_KEY] = (
+                device.get(DEVICE_ID_KEY)
+                or device.get(DEVICE_TYPE_KEY)
+                or "LifeSmart Device"
+            )
+
     try:
         hubs = await lifesmart_client.get_all_hubs_async()
     except Exception as err:  # Hub metadata must not block existing device setup.
@@ -530,6 +543,11 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry):  # 
 
     scenes = await _async_discover_scenes(lifesmart_client, hub_ids, exclude_hubs)
 
+    if is_local:
+        owner_hub_id = lifesmart_client.hub_id
+        migration = LocalRegistryMigration(hass, dev_reg, config_entry)
+        migration.move([((DOMAIN, owner_hub_id), None)])
+
     hub_device_registry_ids = {}
     for hub_id in hub_ids:
         hub = hubs_by_id[hub_id]
@@ -554,6 +572,20 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry):  # 
         device[HUB_DEVICE_REGISTRY_ID_KEY] = hub_device_registry_ids[
             device[HUB_ID_KEY]
         ]
+
+    if is_local:
+        migration.move(
+            (
+                (
+                    device_identifier(owner_hub_id, device[DEVICE_ID_KEY]),
+                    (DOMAIN, owner_hub_id, device[DEVICE_ID_KEY]),
+                )
+                for device in devices
+                if device.get(HUB_ID_KEY) == owner_hub_id and DEVICE_ID_KEY in device
+            ),
+            via_device_id=hub_device_registry_ids[owner_hub_id],
+        )
+        migration.report_conflicts()
 
     _migrate_legacy_device_identifiers(dev_reg, config_entry.entry_id, devices)
 
@@ -1145,8 +1177,10 @@ class LifeSmartDevice(LifeSmartAvailabilityMixin, Entity):
     def __init__(self, dev, lifesmart_client) -> None:
         """Initialize the switch."""
 
-        self._name = dev[DEVICE_NAME_KEY]
-        self._device_name = dev[DEVICE_NAME_KEY]
+        self._name = (
+            dev.get(DEVICE_NAME_KEY) or dev.get(DEVICE_ID_KEY) or "LifeSmart Device"
+        )
+        self._device_name = self._name
         self._agt = dev[HUB_ID_KEY]
         self._me = dev[DEVICE_ID_KEY]
         self._devtype = dev["devtype"]
@@ -1259,6 +1293,8 @@ def get_fan_mode(_fanspeed):
 
 def get_platform_by_device(device_type, sub_device=None):
     """Convert lifesmart device subtype tp HA device type."""
+    if device_type in VOLTAGE_BATTERY_TYPES and sub_device == "V":
+        return Platform.SENSOR
     if device_type in NATURE_TYPES and sub_device == NATURE_CLIMATE_KEY:
         return Platform.CLIMATE
     elif device_type in NATURE_TYPES and sub_device == "P4":
@@ -1489,6 +1525,7 @@ def generate_entity_id(
         ).lower()
 
     if raw_device_type in [  # noqa: RET503
+        *VOLTAGE_BATTERY_TYPES,
         *SUPPORTED_SWTICH_TYPES,
         *AIR_PURIFIER_TYPES,
         *GENERIC_CONTROLLER_TYPES,
