@@ -78,7 +78,6 @@ class OpenDevClient:
             async with asyncio.timeout(6):
                 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
                     sock.setblocking(False)
-                    sock.bind(("0.0.0.0", 0))
                     # A connected UDP socket accepts responses only from this peer.
                     await loop.sock_connect(sock, (self.host, OPENDEV_PORT))
                     await loop.sock_sendall(sock, request)
