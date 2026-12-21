@@ -2,6 +2,7 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import pytest
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.const import LIGHT_LUX, PERCENTAGE
@@ -14,6 +15,7 @@ from custom_components.lifesmart.lifesmart_client_local import (
     FrameBuffer,
 )
 from custom_components.lifesmart.runtime_data import LifeSmartRuntimeData
+from tests.test_sensor_module import make_device
 
 
 def test_local_ns6_and_motion_pro_entities():
@@ -115,5 +117,40 @@ def test_local_ns6_and_motion_pro_entities():
             for i in range(1, 7)
             for state in (1, 0)
         ]
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    ("is_local", "initial", "update", "initial_lux", "updated_lux"),
+    [
+        (True, {"val": 41, "v": 410}, {"val": 0, "v": 10}, 41, 0),
+        (True, {"v": 41}, {"val": 169}, None, 169),
+        (False, {"val": 410, "v": 41}, {"val": 10, "v": 0}, 41, 0),
+        (False, {"v": 41}, {"v": 169}, 41, 169),
+        (False, {"val": 410}, {"val": 1690}, None, None),
+    ],
+)
+def test_motion_pro_lux_uses_source_specific_field(
+    is_local, initial, update, initial_lux, updated_lux
+):
+    async def scenario():
+        raw = make_device("SL_BP_MZ", {"P2": initial})
+        entry = SimpleNamespace(
+            runtime_data=LifeSmartRuntimeData(
+                client=SimpleNamespace(is_local=is_local), devices=[raw]
+            )
+        )
+        sensors = []
+        await sensor.async_setup_entry(None, entry, sensors.extend)
+
+        (lux,) = sensors
+        assert lux.device_class == SensorDeviceClass.ILLUMINANCE
+        assert lux.unit_of_measurement == LIGHT_LUX
+        assert lux.state == initial_lux
+
+        lux.schedule_update_ha_state = lambda: None
+        await lux._update_value(update)
+        assert lux.state == updated_lux
 
     asyncio.run(scenario())

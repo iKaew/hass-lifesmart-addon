@@ -685,7 +685,12 @@ class LifeSmartSensor(LifeSmartAvailabilityMixin, SensorEntity):
         elif device_type == MOTION_SENSOR_PRO and sub_device_key == "P2":
             self._device_class = SensorDeviceClass.ILLUMINANCE
             self._unit = LIGHT_LUX
-            self._state = _display_value(sub_device_data, device_type, sub_device_key)
+            self._state = _display_value(
+                sub_device_data,
+                device_type,
+                sub_device_key,
+                is_local=getattr(client, "is_local", False),
+            )
         elif (
             device_type in ("SL_SC_CM", MOTION_SENSOR_PRO) and sub_device_key == "P3"
         ):
@@ -852,7 +857,12 @@ class LifeSmartSensor(LifeSmartAvailabilityMixin, SensorEntity):
 
     async def _update_value(self, data) -> None:
         if data is not None:
-            self._state = _display_value(data, self.device_type, self.sub_device_key)
+            self._state = _display_value(
+                data,
+                self.device_type,
+                self.sub_device_key,
+                is_local=getattr(self._client, "is_local", False),
+            )
             self._attrs = _state_attributes(data, self.device_type, self.sub_device_key)
             self.schedule_update_ha_state()
 
@@ -913,7 +923,7 @@ class LifeSmartOpenDevBatterySensor(LifeSmartSensor):
         return
 
 
-def _display_value(data, device_type=None, sub_device_key=None):
+def _display_value(data, device_type=None, sub_device_key=None, *, is_local=False):
     """Return the display value, falling back to raw tenths for temperature."""
     if (
         device_type in LOCK_TYPES
@@ -927,7 +937,8 @@ def _display_value(data, device_type=None, sub_device_key=None):
         return _doorlock_history_unlock_summary(data)
     if device_type == MOTION_SENSOR_PRO:
         if sub_device_key == "P2":
-            return data.get("val")
+            # Local reports raw lux; Cloud raw counts are not known to be lux.
+            return data.get("val" if is_local else "v")
         if sub_device_key == "P3":
             # Local Hubs report centivolts in val, not battery percentage.
             return battery_percentage(data.get("v"))
