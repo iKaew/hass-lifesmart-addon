@@ -3,6 +3,7 @@
 # LifeSmart Smart Device Specification v2.32, sections 2.6.3–2.6.6.
 # Device classes alone cannot distinguish multiple inputs or measurements.
 SENSOR_FUNCTION_CHANNELS = {
+    "SL_BP_MZ": ("P1", "P2", "P3"),
     "SL_SC_BE": ("T", "H", "Z", "V"),
     "SL_SC_WA": ("WA", "V"),
     "SL_SC_CP": ("P1", "P2", "P3"),

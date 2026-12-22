@@ -64,12 +64,18 @@ SUPPORTED_SWTICH_TYPES = [
     "SL_SW_NS1",
     "SL_SW_NS2",
     "SL_SW_NS3",
+    "SL_SW_NS6",
     "V_IND_S",
 ]
 
 # Smart Switch Air: four lighting circuits and eight configurable keys.
 # These observed API channels are not eight physical relay outputs; see docs/bj84.md.
 BJ84_SWITCH_PORTS = ("P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8")
+NS6_SWITCH_PORTS = ("P1", "P2", "P3", "P4", "P5", "P6")
+SWITCH_PORTS_BY_TYPE = {
+    "SL_SW_BJ84": BJ84_SWITCH_PORTS,
+    "SL_SW_NS6": NS6_SWITCH_PORTS,
+}
 
 SUPPORTED_SUB_SWITCH_TYPES = [
     "L1",
@@ -108,7 +114,8 @@ LIGHT_DIMMER_TYPES = [
 QUANTUM_TYPES = [
     "OD_WE_QUAN",
 ]
-MOTION_SENSOR_TYPES = ["SL_SC_MHW", "SL_SC_BM", "SL_SC_CM"]
+MOTION_SENSOR_PRO = "SL_BP_MZ"
+MOTION_SENSOR_TYPES = ["SL_SC_MHW", "SL_SC_BM", "SL_SC_CM", MOTION_SENSOR_PRO]
 RADAR_MOTION_SENSOR_TYPES = ["SL_P_RM"]
 SMOKE_SENSOR_TYPES = ["SL_P_A"]
 WATER_LEAK_SENSOR_TYPES = ["SL_SC_WA"]
